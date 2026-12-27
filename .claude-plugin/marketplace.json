@@ -1,0 +1,14 @@
+{
+  "name": "presumptive",
+  "owner": {
+    "name": "AlphaSaleAidan"
+  },
+  "description": "The presumptive skill: act on the obvious call, ask only at a hard line.",
+  "plugins": [
+    {
+      "name": "presumptive",
+      "source": "./",
+      "description": "Make the obvious call from your own history instead of asking."
+    }
+  ]
+}

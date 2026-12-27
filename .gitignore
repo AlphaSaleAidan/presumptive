@@ -1,0 +1,6 @@
+eval/runs/
+bench/swe-pro/jobs/
+bench/swe-pro/harness/
+bench/swe-pro/sample20/
+bench/swe-pro/test.parquet
+__pycache__/

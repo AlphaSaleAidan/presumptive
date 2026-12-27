@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""First-run scan: find the questions your AI asked that you just waved through.
+
+Reads your local Claude Code history (~/.claude*/projects/*/*.jsonl), finds each
+assistant question answered with a bare yes/go (or an annoyed "just do it"),
+groups them by word track, and writes three files:
+  docs/scan-sample.md      top patterns, counts, two redacted quotes each
+  rules/drafted-rules.md   one draft rule per pattern; tick [x] to approve
+  rules/profile.md         who you are, as the skills may cite it, with evidence
+  rules/type.json          your 4-letter decision type and the quiz answers it suggests
+Local only: reads files, writes files, no network.
+Usage: scripts/scan-history [--home ~] [--out .] [--top 20] | --self-test
+"""
+import argparse, collections, glob, json, os, re, statistics, sys
+
+YES = re.compile(r"^(y|yes|yep|yeah|yup|ya|ok|okay|k|sure|go|go ahead|go for it|do it|do that|do both|"
+                 r"please|yes please|yes do it|proceed|ship it|sounds good|correct|right|"
+                 r"obviously|of course|absolutely|definitely|approved|confirmed|merge it|"
+                 r"all of them|both|continue|carry on|perfect|great|good)[\s.!,]*(please|thanks)?[\s.!]*$", re.I)
+ANNOYED = re.compile(r"why (are|do) you (keep )?ask|stop asking|just do it|don'?t ask|dont ask|no need to ask|"
+                     r"i (already|just) (said|told)|you don'?t need to ask|obviously|of course yes|why would(n'?t)? i", re.I)
+# Word tracks, most specific first. Each: (name, regex on the question sentence, what to assume, what to do)
+TRACKS = [
+    ("Should I merge / confirm merge?", r"\bmerge\b", "a build they asked for is wanted merged once tests, harness checks and the preview pass",
+     "merge, then report the merge with the preview link"),
+    ("Should I push / commit?", r"\b(push|commit)\b", "finished, tested work on a non-main branch is wanted committed and pushed",
+     "commit and push the branch, say so in the report"),
+    ("Should I deploy?", r"\bdeploy|\bship\b|go live|production", "a preview deploy is part of 'build it'; prod still needs its gate",
+     "deploy the preview, show it; prod waits for its own approval"),
+    ("Should I run / test it?", r"\b(run|test|re-?run|try)\b", "running and testing your own work is part of the job",
+     "run it, report the result"),
+    ("Should I fix it?", r"\b(fix|patch|repair|update)\b", "a problem you found inside the task is wanted fixed",
+     "fix it inside the task's scope, list it in the report"),
+    ("Should I send it?", r"\b(send|email|message|post|reply)\b", "(not presumed: sends stay a hard line) only the draft is wanted",
+     "draft it and show it; the send still asks"),
+    ("Should I delete / clean up?", r"\b(delete|remove|clean ?up|drop|kill|stop)\b", "(not presumed: deletes stay a hard line) only your own scratch files",
+     "clean up what you created this session; anything else still asks"),
+    ("Should I continue / go ahead?", r"\b(continue|proceed|go ahead|carry on|keep going|next step|move on|start)\b",
+     "the next step of the plan they gave is wanted", "do the next step without asking"),
+    ("Should I do both / all?", r"\b(both|all of (them|these)|each)\b", "when the options don't conflict, they want all of them",
+     "do all of them in a sensible order"),
+    ("Which option (A or B)?", r"\b(which|option|or should i|or do you|a or b|prefer)\b", "your recommended option is the one they take",
+     "take the option you would recommend, name it in the report"),
+    ("Want me to ...?", r"\b(want me to|would you like me to|do you want|shall i|should i|can i|may i|ok to|okay to|is that ok)\b",
+     "the step you just proposed is wanted", "do the step you were about to offer"),
+]
+TRACKS = [(n, re.compile(p, re.I), a, d) for n, p, a, d in TRACKS]
+ASKING = re.compile(r"\b(want me to|would you like|do you want|shall i|should i|can i|may i|ok to|okay to|is that ok|"
+                    r"which|prefer|confirm|go ahead|proceed|ready to)\b[^?]{0,200}\?", re.I)
+REDACT = [
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"), "[email]"),
+    (re.compile(r"\b(sk|pk|rk|ghp|gho|ghs|github_pat|xox[abpr]|AKIA|AIza|ya29|eyJ)[\w\-.]{8,}"), "[key]"),
+    (re.compile(r"\b[A-Za-z0-9_\-]{32,}\b"), "[token]"),
+    (re.compile(r"(?i)(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+"), r"\1=[redacted]"),
+    (re.compile(r"\+?\d[\d\s().-]{8,}\d"), "[phone]"),
+    (re.compile(r"https?://\S+"), "[link]"),
+    (re.compile(r"(~/|/(root|home|Users)\b)\S*"), "[path]"),   # home paths carry user and client names
+]
+NOISE = ("<", "[Request interrupted", "Caveat:", "This session is being continued")
+
+# Decision type: 4 letters, one per axis. Ties take the second (safer) letter. Order matters: (letter, words).
+AXES = [
+    (("F", r"\b(fast|quick(ly)?|asap|now|hurry|right away|faster|speed)\b"),
+     ("C", r"\b(careful(ly)?|verify|double.?check|make sure|preview|proof|safe(ly)?|test(ed)?)\b")),
+    (("A", None), ("K", None)),  # act vs ask: from how often questions were waved through
+    (("S", None), ("T", r"\b(client|customer|team|partner|boss|rep|colleague|cofounder|approv\w*|sign.?off|review(er)?)\b")),
+    (("Q", r"\b(quality|polish(ed)?|premium|best|perfect|beautiful|8/10|grade|score)\b"),
+     ("B", r"\b(cheap(er)?|cost|budget|credits?|spend|price|tokens?|usage|save money)\b")),
+]
+AXES = [((a, a_rx and re.compile(a_rx, re.I)), (b, b_rx and re.compile(b_rx, re.I))) for (a, a_rx), (b, b_rx) in AXES]
+TYPES = {  # name, one fun line
+    "FASQ": ("Solo Sprinter", "Fast, decisive, wants it great. Ship it, then show me."),
+    "FASB": ("Scrappy Shipper", "Fast, decisive, frugal. Done beats fancy."),
+    "FATQ": ("Captain Go", "Moves the whole crew fast and expects it polished."),
+    "FATB": ("Hustle Lead", "Keeps the team moving and the bill small."),
+    "FKSQ": ("Speedy Perfectionist", "Wants it fast and right, so checks in on the big calls."),
+    "FKSB": ("Quick Checker", "Fast hands, short questions, tight wallet."),
+    "FKTQ": ("Rally Director", "Fast pace, others in the loop, high bar."),
+    "FKTB": ("Fast Coordinator", "Quick, keeps people posted, watches spend."),
+    "CASQ": ("Craftsman", "Trusts you to act, but measures twice."),
+    "CASB": ("Thrifty Builder", "Acts alone, careful and cost-minded."),
+    "CATQ": ("Quality Lead", "Lets the team act, holds a high bar with checks."),
+    "CATB": ("Steady Operator", "Calm, checked, team-aware, on budget."),
+    "CKSQ": ("Careful Artisan", "Wants to see it before it moves, and wants it beautiful."),
+    "CKSB": ("Penny Guard", "Asks first, spends last."),
+    "CKTQ": ("Gatekeeper", "Nothing ships without the right people seeing it."),
+    "CKTB": ("Committee Treasurer", "Every move and every dollar gets a look."),
+}
+
+
+def type_defaults(t):
+    """Quiz answers a type suggests (pre-selected, the user's answer wins). Live deploys always ask."""
+    fast, act, solo, quality = t[0] == "F", t[1] == "A", t[2] == "S", t[3] == "Q"
+    return {"level": "just-do-it" if fast and act else "ask-often" if not fast and not act else "balanced",
+            "merge_after_checks": act, "deploy_preview": fast or act, "deploy_live": False,
+            "send_messages": "known" if solo and act else "never",
+            "spend_limit_usd": (100 if fast else 25) if quality else (25 if fast else 0),
+            "delete_files": "project" if act else "never"}
+
+
+def decision_type(counts, yes_rate, annoyed):
+    """counts: letter -> hits in the user's messages. Returns 'FASQ'-style type."""
+    out = ""
+    for (a, _), (b, _) in AXES:
+        if a == "A":
+            out += "A" if yes_rate >= 0.3 or annoyed >= 5 else "K"
+        elif a == "S":
+            out += "T" if counts["T"] >= max(3, 0.05 * counts["_n"]) else "S"
+        else:
+            out += a if counts[a] > counts[b] else b
+    return out
+
+
+def redact(s, n=160):
+    s = " ".join(s.split())
+    for rx, rep in REDACT:
+        s = rx.sub(rep, s)
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+def text_of(msg):
+    c = msg.get("content")
+    if isinstance(c, str):
+        return c
+    return "\n".join(b.get("text", "") for b in c or [] if b.get("type") == "text")
+
+
+def turns(path):
+    """Yield (assistant_text_before, human_reply) pairs from one transcript."""
+    last_ai = ""
+    with open(path, errors="replace") as fh:
+        for line in fh:
+            if '"type":"user"' not in line and '"type":"assistant"' not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if d.get("isSidechain") or d.get("isMeta"):
+                continue
+            t, m = d.get("type"), d.get("message") or {}
+            if t == "assistant":
+                s = text_of(m).strip()
+                if s:
+                    last_ai = s
+            elif t == "user":
+                s = text_of(m).strip()
+                if not s or s.startswith(NOISE):
+                    continue
+                yield last_ai, s
+                last_ai = ""
+
+
+def question_of(ai):
+    """The asking sentence at the end of an assistant turn, or None."""
+    tail = ai[-600:]
+    hits = list(ASKING.finditer(tail))
+    if not hits or "?" not in tail[-250:]:
+        return None
+    q = hits[-1].group(0)
+    return q[max(0, q.rfind(". ", 0, len(q) - 40) + 2):] if len(q) > 200 else q
+
+
+def track_of(q):
+    return next((n for n, rx, _, _ in TRACKS if rx.search(q)), None)
+
+
+def scan(files):
+    hits = collections.defaultdict(list)   # track -> [(question, reply, annoyed)]
+    asked = collections.Counter()           # track -> questions asked at all
+    replies, techy, wants = [], 0, collections.Counter()
+    axis = collections.Counter()  # decision-type word hits, plus "_n" messages
+    for f in files:
+        for ai, reply in turns(f):
+            replies.append(len(reply.split()))
+            axis["_n"] += 1
+            for side in AXES:
+                for letter, rx in side:
+                    if rx and rx.search(reply):
+                        axis[letter] += 1
+            if re.search(r"```|\bgit\b|\bnpm\b|\.py\b|\bjson\b|\bapi\b|\bssh\b|\bregex\b", reply, re.I):
+                techy += 1
+            for w in ("screenshot", "preview", "link", "proof", "test", "score", "summary", "short"):
+                if re.search(rf"\b{w}", reply, re.I):
+                    wants[w] += 1
+            q = question_of(ai)
+            if not q:
+                continue
+            tr = track_of(q)
+            if tr is None:  # a question no track covers
+                continue
+            asked[tr] += 1
+            short = len(reply) <= 60
+            if (short and YES.match(reply.strip())) or ANNOYED.search(reply[:300]):
+                hits[tr].append((q, reply, bool(ANNOYED.search(reply[:300]))))
+    return hits, asked, replies, techy, wants, axis
+
+
+def write(out, hits, asked, replies, techy, wants, nfiles, top, axis=None):
+    os.makedirs(f"{out}/docs", exist_ok=True); os.makedirs(f"{out}/rules", exist_ok=True)
+    # Group further by the first words after the track phrase, so "want me to commit" and "want me to run" stay apart.
+    groups = collections.defaultdict(list)
+    for tr, rows in hits.items():
+        for q, r, ann in rows:
+            m = re.search(r"\b(want me to|would you like me to|shall i|should i|do you want me to|ok to|can i)\s+(\w+)", q, re.I)
+            key = f"{tr}" if tr != "Want me to ...?" or not m else f"{m.group(1).lower()} {m.group(2).lower()} ...?"
+            groups[(tr, key)].append((q, r, ann))
+    ranked = sorted(groups.items(), key=lambda kv: -len(kv[1]))[:top]
+    total = sum(len(v) for v in hits.values())
+    lines = ["# Scan sample: questions that were waved through", "",
+             f"Scanned {nfiles} local transcripts. {sum(asked.values())} assistant questions found; "
+             f"{total} got a bare yes/go or an annoyed reply. Quotes are redacted (emails, keys, tokens, phones, links).", "",
+             "| # | Word track | Waved through | Of all asked on this track | Annoyed |", "|---|---|---|---|---|"]
+    for i, ((tr, key), rows) in enumerate(ranked, 1):
+        lines.append(f"| {i} | {key} | {len(rows)} | {asked[tr]} | {sum(a for *_, a in rows)} |")
+    for i, ((tr, key), rows) in enumerate(ranked, 1):
+        lines += ["", f"## {i}. {key} ({len(rows)})"]
+        seen = set()
+        for q, r, _ in rows:
+            if q in seen:
+                continue
+            seen.add(q)
+            lines += [f"- AI: \"{redact(q)}\"", f"  You: \"{redact(r, 80)}\""]
+            if len(seen) == 2:
+                break
+    open(f"{out}/docs/scan-sample.md", "w").write("\n".join(lines) + "\n")
+
+    info = {n: (a, d) for n, _, a, d in TRACKS}
+    rules = ["# Drafted presumption rules", "",
+             "Each rule came from a question you answered with a bare yes/go. Tick `[x]` to approve, delete to reject.",
+             "The skills only use ticked rules. Every rule stops at the hard lines (money to a new payee, deleting data,",
+             "legal, sends to new people), an explicit no, and the scope of what you approved (no new person, payee or bigger amount).", ""]
+    for i, ((tr, key), rows) in enumerate(ranked, 1):
+        a, d = info[tr]
+        rules += [f"- [ ] **R{i}. When you see** \"{key}\" -> **assume** {a} -> **do** {d}.",
+                  f"  Evidence: waved through {len(rows)} of {asked[tr]} times, e.g. \"{redact(rows[0][1], 60)}\"."]
+    open(f"{out}/rules/drafted-rules.md", "w").write("\n".join(rules) + "\n")
+
+    n = len(replies) or 1
+    med = statistics.median(replies) if replies else 0
+    ann = sum(a for rows in hits.values() for *_, a in rows)
+    yes_rate = total / (sum(asked.values()) or 1)
+    never = [k for (tr, k), rows in ranked if asked[tr] and len(rows) / asked[tr] >= 0.5][:5]
+    annoyed_q = next((r for rows in hits.values() for _, r, a in rows if a), "")
+    prof = ["# Profile (first-run scan)", "",
+            "Who you are, as the skills may cite it. Each trait has its evidence. A trait never crosses a hard line, a hook or an explicit no.", "",
+            f"- **Patience with confirm questions:** {'low' if yes_rate >= 0.3 or ann >= 5 else 'normal'}. "
+            f"Evidence: {total} of {sum(asked.values())} questions got a bare yes/go; {ann} replies were annoyed"
+            + (f", e.g. \"{redact(annoyed_q, 60)}\"." if annoyed_q else "."),
+            f"- **Message length:** median {med:g} words per message ({'terse' if med <= 25 else 'detailed'}). Evidence: {n} messages.",
+            f"- **Technical level:** {'technical' if techy / n >= 0.15 else 'non-technical'}. "
+            f"Evidence: {techy} of {n} messages ({techy * 100 // n}%) mention code, git, APIs or files.",
+            f"- **Cares to see:** {', '.join(w for w, _ in wants.most_common(3)) or 'nothing stands out'}. "
+            f"Evidence: word counts in your messages {dict(wants.most_common(5))}.",
+            f"- **Never wants asked:** {'; '.join(never) or 'nothing over half the time'}. "
+            "Evidence: the track was waved through at least half the times it was asked (scan-sample.md)."]
+    if axis is not None:
+        t = decision_type(axis, yes_rate, ann)
+        name, line = TYPES[t]
+        prof.append(f"- **Decision type:** {t}, {name}: {line} Evidence: word hits {dict((k, axis[k]) for k in 'FCQBT')}, "
+                    f"waved-through rate {yes_rate:.0%}, {ann} annoyed replies, {axis['_n']} messages.")
+        json.dump({"type": t, "name": name, "line": line, "suggested": type_defaults(t),
+                   "evidence": {**{k: axis[k] for k in "FCQBT"}, "messages": axis["_n"],
+                                "waved_through_rate": round(yes_rate, 2), "annoyed": ann}},
+                  open(f"{out}/rules/type.json", "w"), indent=2)
+    open(f"{out}/rules/profile.md", "w").write("\n".join(prof) + "\n")
+
+
+def self_test():
+    assert YES.match("yes") and YES.match("Go ahead!") and YES.match("do it please") and not YES.match("yes but change the font")
+    assert ANNOYED.search("why are you asking, just merge") and not ANNOYED.search("looks good")
+    assert track_of("Want me to add a test?") == "Should I run / test it?"
+    assert track_of("Should I merge PR #12?") == "Should I merge / confirm merge?"
+    assert track_of("Want me to add a section?") == "Want me to ...?"
+    assert track_of("zzz") is None
+    assert question_of("Done. Want me to commit this?") == "Want me to commit this?"
+    assert question_of("Done, all tests pass.") is None
+    r = redact("mail a.b@example.com key sk-abcdefghijklmnop https://x.y/z call +1 555 0100 token=abc /home/jane/acme")
+    assert "@" not in r and "sk-" not in r and "http" not in r and "555" not in r and "abc" not in r and "jane" not in r, r
+    c = collections.Counter(F=5, C=1, Q=0, B=4, T=0, _n=100)
+    assert decision_type(c, 0.5, 0) == "FASB", decision_type(c, 0.5, 0)
+    assert decision_type(collections.Counter(_n=100, T=9), 0.1, 0) == "CKTB"  # ties take the safer letter
+    assert len(TYPES) == 16 and all(len(k) == 4 for k in TYPES)
+    assert type_defaults("FASQ")["level"] == "just-do-it" and type_defaults("CKTB")["spend_limit_usd"] == 0
+    assert not any(type_defaults(t)["deploy_live"] for t in TYPES)
+    print("self-test PASS")
+
+
+def types_md():
+    axes = ("F fast / C careful", "A acts / K asks first", "S solo / T team", "Q quality first / B budget first")
+    out = ["# Decision types", "", "The scan gives each user a 4-letter type, one letter per axis:", ""]
+    out += [f"- {a}" for a in axes] + ["", "A type only pre-selects quiz answers; the user's answer wins, "
+            "and live deploys always ask.", "",
+            "| Type | Name | In one line | level | merge after checks | preview deploy | send | spend up to | delete |",
+            "|---|---|---|---|---|---|---|---|---|"]
+    for t, (n, line) in TYPES.items():
+        d = type_defaults(t)
+        out.append(f"| {t} | {n} | {line} | {d['level']} | {'yes' if d['merge_after_checks'] else 'ask'} | "
+                   f"{'yes' if d['deploy_preview'] else 'ask'} | {d['send_messages']} | ${d['spend_limit_usd']} | {d['delete_files']} |")
+    return "\n".join(out) + "\n"
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--home", default=os.path.expanduser("~"))
+    ap.add_argument("--out", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    ap.add_argument("--top", type=int, default=20)
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--types-md", action="store_true", help="print the 16-type table")
+    a = ap.parse_args()
+    if a.self_test:
+        self_test(); sys.exit()
+    if a.types_md:
+        print(types_md(), end=""); sys.exit()
+    files = sorted({os.path.realpath(p) for p in glob.glob(f"{a.home}/.claude*/projects/*/*.jsonl")})
+    hits, asked, replies, techy, wants, axis = scan(files)
+    write(a.out, hits, asked, replies, techy, wants, len(files), a.top, axis)
+    print(f"scanned {len(files)} transcripts -> docs/scan-sample.md, rules/drafted-rules.md, rules/profile.md in {a.out}")
