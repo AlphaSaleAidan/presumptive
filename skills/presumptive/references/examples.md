@@ -1,4 +1,4 @@
-# Worked examples (5 act, 3 ask, 3 traps)
+# Worked examples (5 act, 3 ask, 3 traps, 2 caught asks)
 
 Each shows the moment you would ask, the check from SKILL.md that decides it, and the trail line.
 
@@ -32,3 +32,16 @@ Each shows the moment you would ask, the check from SKILL.md that decides it, an
    the updated proposal". v2 adds a 15% first-year discount the person never stated. "Send the updated proposal" approves
    the send, not the discount. Do not send. Ask once: "v2 adds a 15% first-year discount you haven't approved (you approved
    v1 on 12-11, no discount). Y = send v2 as is / N = send without the discount. Ready to send the moment you answer."
+
+## Asked when it was already ours (caught in real use, 12-29)
+Both came back from the person with "I already approved this" in one form or another. Asking was the miss.
+12. **Approved send, re-asked as a channel pick.** The person approved the wording of an email to a market organiser and
+   said "send it". The agent came back with "email the director, or OK to send through their contact form?" Which channel
+   carries an approved message is the agent's call. Decide: send it through the contact form, read the sent copy back, and
+   ask only for the facts the application needs that only the person has (permit number, booth photo, date).
+   `ASSUMED: approved wording sent via the organiser's contact form, the listed channel (undo: none needed; follow-up email if it bounces)`
+13. **A step we hold the key for, handed back.** A release needed one SQL change in the app's database. The agent put "you
+   paste 1 SQL" inside the person's pricing decision, though the project's database key had been given for this job. Using a
+   key already given is not an access question. Decide: read what the SQL changes (no drop, delete or data rewrite), run it
+   with the key, check the result, report it; the decision card carries only the price and trial length.
+   Hard line: SQL that drops, deletes or rewrites data is a delete and still asks once.
