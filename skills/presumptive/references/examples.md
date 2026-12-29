@@ -42,6 +42,10 @@ Both came back from the person with "I already approved this" in one form or ano
    `ASSUMED: approved wording sent via the organiser's contact form, the listed channel (undo: none needed; follow-up email if it bounces)`
 13. **A step we hold the key for, handed back.** A release needed one SQL change in the app's database. The agent put "you
    paste 1 SQL" inside the person's pricing decision, though the project's database key had been given for this job. Using a
-   key already given is not an access question. Decide: read what the SQL changes (no drop, delete or data rewrite), run it
-   with the key, check the result, report it; the decision card carries only the price and trial length.
-   Hard line: SQL that drops, deletes or rewrites data is a delete and still asks once.
+   key already given is not an access question, but a production change still passes the yes gate. Decide: read what the
+   SQL changes, and fold it into the release's one yes question ("Y = ship the release, including the 1 SQL change I run:
+   adds column X, no drop, delete or rewrite"). After the yes, run it with the key, check the result and report it; the
+   person never pastes anything. Without that yes, run it only on a non-production database, or when a quoted rule or
+   profile grant covers production database changes.
+   `ASSUMED: ran the 1 release SQL (adds column X, no drop/delete/rewrite) with the project DB key given for this job, after the release yes (undo: the reverse migration, drop column X)`
+   Hard line: SQL that drops, deletes or rewrites data is a delete and still asks once, even inside an approved release.
