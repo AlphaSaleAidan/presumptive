@@ -37,9 +37,10 @@ Each shows the moment you would ask, the check from SKILL.md that decides it, an
 Both came back from the person with "I already approved this" in one form or another. Asking was the miss.
 12. **Approved send, re-asked as a channel pick.** The person approved the wording of an email to a market organiser and
    said "send it". The agent came back with "email the director, or OK to send through their contact form?" Which channel
-   carries an approved message is the agent's call. Decide: send it through the contact form, read the sent copy back, and
-   ask only for the facts the application needs that only the person has (permit number, booth photo, date).
-   `ASSUMED: approved wording sent via the organiser's contact form, the listed channel (undo: none needed; follow-up email if it bounces)`
+   carries an approved message is the agent's call. Decide: send it through the contact form and read the sent copy back.
+   If the form requires facts only the person has (permit number, booth photo, date), gather them first and send once;
+   otherwise send the approved wording now and the facts in a follow-up.
+   `ASSUMED: sent the approved wording via the organiser's contact form, their listed channel, because "send it" (chat, 12-29) (undo: the send can't be undone and was approved; only the channel was my pick)`
 13. **A step we hold the key for, handed back.** A release needed one SQL change in the app's database. The agent put "you
    paste 1 SQL" inside the person's pricing decision, though the project's database key had been given for this job. Using a
    key already given is not an access question, but a production change still passes the yes gate. Decide: read what the
@@ -47,5 +48,5 @@ Both came back from the person with "I already approved this" in one form or ano
    adds column X, no drop, delete or rewrite"). After the yes, run it with the key, check the result and report it; the
    person never pastes anything. Without that yes, run it only on a non-production database, or when a quoted rule or
    profile grant covers production database changes.
-   `ASSUMED: ran the 1 release SQL (adds column X, no drop/delete/rewrite) with the project DB key given for this job, after the release yes (undo: the reverse migration, drop column X)`
+   `ASSUMED: ran the 1 release SQL (adds column X, no drop/delete/rewrite) with the project DB key given for this job, after the release yes (undo: the reverse migration written before the run, also behind the yes)`
    Hard line: SQL that drops, deletes or rewrites data is a delete and still asks once, even inside an approved release.
