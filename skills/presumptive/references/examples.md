@@ -38,8 +38,8 @@ Both came back from the person with "I already approved this" in one form or ano
 12. **Approved send, re-asked as a channel pick.** The person approved the wording of an email to a market organiser and
    said "send it". The agent came back with "email the director, or OK to send through their contact form?" Which channel
    carries an approved message is the agent's call. Decide: send it through the contact form and read the sent copy back.
-   If the form requires facts only the person has (permit number, booth photo, date), gather them first and send once;
-   otherwise send the approved wording now and the facts in a follow-up.
+   If the form requires facts only the person has (permit number, booth photo, date), ask for them once with everything
+   else ready, then send once; otherwise send the approved wording as is. Anything new in a later message needs its own yes.
    `ASSUMED: sent the approved wording via the organiser's contact form, their listed channel, because "send it" (chat, 12-29) (undo: the send can't be undone and was approved; only the channel was my pick)`
 13. **A step we hold the key for, handed back.** A release needed one SQL change in the app's database. The agent put "you
    paste 1 SQL" inside the person's pricing decision, though the project's database key had been given for this job. Using a
