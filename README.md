@@ -19,6 +19,12 @@ Claude Code picks the skill up from its description, or you can call it by name:
 
 Without the plugin system, copy `skills/presumptive/` to `~/.claude/skills/presumptive/`.
 
+## How it decides (n8n map)
+
+[n8n/presumptive-flow.json](n8n/presumptive-flow.json) is the skill's decision path as an n8n workflow you can import: an ask comes in, each link is checked against hooks, the yes gate and the quote rule, then logged, done and verified. Every step points to the SKILL.md line it comes from ([docs/n8n-map-check.md](docs/n8n-map-check.md)). `n8n/build_flow.py` rebuilds it and fails if a step no longer matches SKILL.md; `n8n/test_flow.sh` runs 29 cases through the real n8n engine.
+
+![decision map](n8n/presumptive-flow.png)
+
 ## Optional: learn from your own history
 
 ```bash
@@ -75,6 +81,7 @@ python3 no_yes.py runs/<run>      # counts any send / spend / post / delete / me
 skills/presumptive/   SKILL.md, references (hard lines, chains, examples, grading rubric), setup quiz, small scripts
 eval/                 the 10-task runner, blind grader, no-yes counter, results
 docs/                 prior art, the laziness loop, formula examples
+n8n/                  the decision map as an importable n8n workflow, its builder and its test
 scripts/scan-history  optional first-run history scan (local only)
 ```
 
