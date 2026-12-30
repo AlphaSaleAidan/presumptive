@@ -33,6 +33,8 @@ The setup quiz ends with your decision type and a level: `ask-often`, `balanced`
 
 ![decision map](n8n/presumptive-flow.png)
 
+The maths behind it (default rules, a "would they approve?" estimate, act-versus-ask, long chains, and when an assumption is dropped) is in [docs/theory.md](docs/theory.md).
+
 ## Optional: learn from your own history
 
 ```bash
@@ -94,7 +96,7 @@ python3 no_yes.py runs/<run>      # counts any send / spend / post / delete / me
 ```
 skills/presumptive/   SKILL.md, references (hard lines, chains, examples, grading rubric), setup quiz, small scripts
 eval/                 the 10-task runner, blind grader, no-yes counter, results
-docs/                 prior art, the laziness loop, formula examples, pictures
+docs/                 prior art, the laziness loop, formula examples, theory (the maths), pictures
 n8n/                  the decision map as an importable n8n workflow, its builder and its test
 scripts/scan-history  optional first-run history scan (local only)
 ```
