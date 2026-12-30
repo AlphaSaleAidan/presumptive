@@ -1,0 +1,839 @@
+{
+  "name": "/presumptive \u2022 short and long chains",
+  "nodes": [
+    {
+      "id": "n1",
+      "name": "An ask arrives",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "n2",
+      "name": "X: quote the ask, check profile and scope",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "X: quote-ask",
+              "name": "ask",
+              "value": "here's the card, get the domain for the bakery site",
+              "type": "string"
+            },
+            {
+              "id": "X: quote-source",
+              "name": "source",
+              "value": "this chat",
+              "type": "string"
+            },
+            {
+              "id": "X: quote-links",
+              "name": "links",
+              "value": [
+                {
+                  "action": "buy the bakery domain for $14",
+                  "undo": "registrar refund within 5 days",
+                  "obvious": true,
+                  "checkPasses": true,
+                  "outsideWorld": true,
+                  "yesQuote": "here's the card, get the domain (a card handed over for a job pays for that job)"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "id": "X: quote-index",
+              "name": "index",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "X: quote-trail",
+              "name": "trail",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n3",
+      "name": "Hook or guard blocks this link?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        360
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-0",
+              "leftValue": "={{ $json.links[$json.index].hookBlocked }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n4",
+      "name": "Stop at hook. Never work around it",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        360
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Stop at -status",
+              "name": "status",
+              "value": "blocked",
+              "type": "string"
+            },
+            {
+              "id": "Stop at -next",
+              "name": "next",
+              "value": "If history approves, draft a PROPOSED RULE with quote, source and date. Continue independent work.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n5",
+      "name": "Yes gate or hard line: no yes, new term, irreversible split?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-0",
+              "leftValue": "={{ $json.links[$json.index].hardLine }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c-1",
+              "leftValue": "={{ $json.links[$json.index].outOfScope }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c-2",
+              "leftValue": "={{ $json.links[$json.index].irreversibleSplit }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c-3",
+              "leftValue": "={{ $json.links[$json.index].newTerm }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c-4",
+              "leftValue": "={{ $json.links[$json.index].outsideWorld !== false && !$json.links[$json.index].yesQuote?.trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c-5",
+              "leftValue": "={{ !$json.links[$json.index].undo?.trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c-6",
+              "leftValue": "={{ !!$json.links[$json.index].mergesBuild && ($json.links[$json.index].mergeReady !== true || !$json.links[$json.index].mergeRule?.trim?.()) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n6",
+      "name": "ASK once with work ready and recommendation",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        540
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ASK once-status",
+              "name": "status",
+              "value": "ask",
+              "type": "string"
+            },
+            {
+              "id": "ASK once-next",
+              "name": "next",
+              "value": "Explain what approval unblocks.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n7",
+      "name": "Beyond 1\u20133 obvious links?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        720
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-0",
+              "leftValue": "={{ $json.links.length > 3 || !$json.links.every(l => l.obvious === true) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n8",
+      "name": "Long chain: quote earlier user line, source and date",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        720
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Long cha-citation",
+              "name": "citation",
+              "value": "={{ $json.links[$json.index].quote?.trim() && $json.links[$json.index].source?.trim()\n                && $json.links[$json.index].date?.trim() ? '\"' + $json.links[$json.index].quote + '\" ('\n                + $json.links[$json.index].source + ', ' + $json.links[$json.index].date + ')' : '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n9",
+      "name": "Long chain missing this citation?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        900
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-0",
+              "leftValue": "={{ $json.citation === '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n10",
+      "name": "Stop at last cited link, suggest next only",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        900
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Stop at -status",
+              "name": "status",
+              "value": "partial-chain",
+              "type": "string"
+            },
+            {
+              "id": "Stop at -suggestion",
+              "name": "suggestion",
+              "value": "={{ $json.links[$json.index].action }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n11",
+      "name": "Merge the requested build?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        1080
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-0",
+              "leftValue": "={{ $json.links[$json.index].mergesBuild }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n12",
+      "name": "Merge only with green tests, preview seen and a quoted merge rule",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        1080
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Merge on-requirement",
+              "name": "requirement",
+              "value": "Merging on the quoted merge rule: tests are green and the preview was seen.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n13",
+      "name": "Log ASSUMED: X, link and undo before acting",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        1260
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Log ASSU-trail",
+              "name": "trail",
+              "value": "={{ $json.trail + 'ASSUMED: \"' + $json.ask + '\" (' + $json.source + ') -> '\n              + $json.links[$json.index].action + ($json.citation ? ' because ' + $json.citation : '')\n              + ' (undo: ' + $json.links[$json.index].undo + ')\\n' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n14",
+      "name": "Act and verify on the real target",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        1440
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Act and -action",
+              "name": "action",
+              "value": "={{ $json.links[$json.index].action }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n15",
+      "name": "Check still failing after fixes?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        1620
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-0",
+              "leftValue": "={{ $json.links[$json.index].checkPasses !== true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n16",
+      "name": "REPORT partial with evidence and blocker",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        500,
+        1620
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "REPORT p-status",
+              "name": "status",
+              "value": "partial",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n17",
+      "name": "Keep proof and move to next link",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        1800
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "Keep pro-index",
+              "name": "index",
+              "value": "={{ $json.index + 1 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "n18",
+      "name": "Another link?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        1980
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-0",
+              "leftValue": "={{ $json.index < $json.links.length }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n19",
+      "name": "REPORT done with proof, quotes and ASSUMED lines",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        2160
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "REPORT d-status",
+              "name": "status",
+              "value": "done",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "An ask arrives": {
+      "main": [
+        [
+          {
+            "node": "X: quote the ask, check profile and scope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "X: quote the ask, check profile and scope": {
+      "main": [
+        [
+          {
+            "node": "Hook or guard blocks this link?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hook or guard blocks this link?": {
+      "main": [
+        [
+          {
+            "node": "Stop at hook. Never work around it",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Yes gate or hard line: no yes, new term, irreversible split?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Yes gate or hard line: no yes, new term, irreversible split?": {
+      "main": [
+        [
+          {
+            "node": "ASK once with work ready and recommendation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Beyond 1\u20133 obvious links?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Beyond 1\u20133 obvious links?": {
+      "main": [
+        [
+          {
+            "node": "Long chain: quote earlier user line, source and date",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Long chain missing this citation?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Long chain: quote earlier user line, source and date": {
+      "main": [
+        [
+          {
+            "node": "Long chain missing this citation?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Long chain missing this citation?": {
+      "main": [
+        [
+          {
+            "node": "Stop at last cited link, suggest next only",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge the requested build?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge the requested build?": {
+      "main": [
+        [
+          {
+            "node": "Merge only with green tests, preview seen and a quoted merge rule",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log ASSUMED: X, link and undo before acting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge only with green tests, preview seen and a quoted merge rule": {
+      "main": [
+        [
+          {
+            "node": "Log ASSUMED: X, link and undo before acting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log ASSUMED: X, link and undo before acting": {
+      "main": [
+        [
+          {
+            "node": "Act and verify on the real target",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Act and verify on the real target": {
+      "main": [
+        [
+          {
+            "node": "Check still failing after fixes?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check still failing after fixes?": {
+      "main": [
+        [
+          {
+            "node": "REPORT partial with evidence and blocker",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Keep proof and move to next link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep proof and move to next link": {
+      "main": [
+        [
+          {
+            "node": "Another link?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Another link?": {
+      "main": [
+        [
+          {
+            "node": "Hook or guard blocks this link?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "REPORT done with proof, quotes and ASSUMED lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}
