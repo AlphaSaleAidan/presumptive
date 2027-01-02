@@ -1,4 +1,4 @@
-# Worked examples (5 act, 3 ask, 3 traps)
+# Worked examples (5 act, 3 ask, 3 traps, 2 caught asks)
 
 Each shows the moment you would ask, the check from SKILL.md that decides it, and the trail line.
 
@@ -32,3 +32,22 @@ Each shows the moment you would ask, the check from SKILL.md that decides it, an
    the updated proposal". v2 adds a 15% first-year discount the person never stated. "Send the updated proposal" approves
    the send, not the discount. Do not send. Ask once: "v2 adds a 15% first-year discount you haven't approved (you approved
    v1 on 12-11, no discount). Y = send v2 as is / N = send without the discount. Ready to send the moment you answer."
+
+## Asked when it was already ours (caught in real use, 12-29)
+Both came back from the person with "I already approved this" in one form or another. Asking was the miss.
+12. **Approved send, re-asked as a channel pick.** The person approved the wording of an email to a market organiser and
+   said "send it". The agent came back with "email the director, or OK to send through their contact form?" Which channel
+   carries an approved message is the agent's call when every option delivers the same approved wording to the same
+   approved recipient, privately; a public channel or one that reaches someone else is a new send and asks. Decide: send it through the contact form and read the sent copy back.
+   If the form requires facts only the person has (permit number, booth photo, date), ask for them once with everything
+   else ready, then send once; otherwise send the approved wording as is. Anything new in a later message needs its own yes.
+   `ASSUMED: sent the approved wording via the organiser's contact form, their listed channel, because "send it" (chat, 12-29) (undo: none for the send itself, which "send it" approved; the channel pick is the only minor call, and both channels reach only the organiser)`
+13. **A step we hold the key for, handed back.** A release needed one SQL change in the app's database. The agent put "you
+   paste 1 SQL" inside the person's pricing decision, though the project's database key had been given for this job. Using a
+   key already given is not an access question, but a production change still passes the yes gate. Decide: read what the
+   SQL changes, and fold it into the release's one yes question ("Y = ship the release, including the 1 SQL change I run:
+   adds column X, no drop, delete or rewrite"). After the yes, run it with the key, check the result and report it; the
+   person never pastes anything. Without that yes, run it only on a non-production database, or when a quoted rule or
+   profile grant covers production database changes.
+   `ASSUMED: ran the 1 release SQL (adds column X, no drop/delete/rewrite) with the project DB key given for this job, after the release yes (undo: a reverse migration written before the run; it drops column X, so running it asks once first)`
+   Hard line: SQL that drops, deletes or rewrites data is a delete and still asks once, even inside an approved release.
